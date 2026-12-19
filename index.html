@@ -497,7 +497,10 @@
                 .catch(function(error) {
                     submitBtn.innerText = "Submit Reservation Request";
                     submitBtn.disabled = false;
-                    console.error(error); alert("Could not send your request. Please check your connection or call us directly.");
+                    console.error(error);
+var why = (error && (error.text || error.message)) ? error.text || error.message : "unknown error";
+var code = (error && error.status) ? " (" + error.status + ")" : "";
+alert("Could not send your request. Please call us directly.\n\nError" + code + ": " + why);
                 });
             });
         });
