@@ -105,7 +105,6 @@
 
         .card-content h3 { font-size: 1.4rem; margin-bottom: 10px; color: #1a1a1a; }
 
-        .room-price-tag { display: none !important; }
 
         .amenities-section { background-color: var(--pure-white); }
 
@@ -137,7 +136,6 @@
 
         .form-group input:focus, .form-group textarea:focus, .form-group select:focus { border-color: var(--dark-gold); box-shadow: 0 0 5px rgba(170, 139, 92, 0.2); }
 
-        .live-price-calculator { display: none !important; }
 
         .booking-form button { background-color: #161c24; color: var(--pure-white); padding: 16px; border: none; text-transform: uppercase; font-weight: 600; letter-spacing: 2px; cursor: pointer; transition: all 0.3s; border-radius: 2px; }
 
@@ -199,7 +197,7 @@
         </div>
         <ul class="nav-links">
             <li><a href="#about">About</a></li>
-            <li><a href="#rooms">Rooms & Rates</a></li>
+            <li><a href="#rooms">Rooms</a></li>
             <li><a href="#amenities">Amenities</a></li>
             <li><a href="#book">Reserve Stay</a></li>
         </ul>
@@ -251,7 +249,6 @@
                 <img src="room2.jpg.jpeg" alt="Standard Double Room" class="card-img">
                 <div class="card-content">
                     <h3>Standard Double Room</h3>
-                    <div class="room-price-tag">From AED <span id="card-rate-double">...</span> / Night</div>
                     <p>Serene comfort featuring premium bedding, handcrafted marble finishes, and standard business amenities.</p>
                 </div>
             </div>
@@ -259,7 +256,6 @@
                 <img src="room1.jpg.jpeg" alt="One Bedroom Suite" class="card-img">
                 <div class="card-content">
                     <h3>One Bedroom Suite</h3>
-                    <div class="room-price-tag">From AED <span id="card-rate-suite1">...</span> / Night</div>
                     <p>Spacious luxury layouts optimizing separate lounge layouts, individual A/C control, and high-tier facilities.</p>
                 </div>
             </div>
@@ -267,7 +263,6 @@
                 <img src="room4.jpg.jpeg" alt="Two Bedroom Suite" class="card-img">
                 <div class="card-content">
                     <h3>Two Bedroom Suite</h3>
-                    <div class="room-price-tag">From AED <span id="card-rate-suite2">...</span> / Night</div>
                     <p>The ultimate family sanctuary layout, combining vast attached restrooms and dedicated hosting features.</p>
                 </div>
             </div>
@@ -361,7 +356,7 @@
 
                 <div class="form-group">
                     <label for="room-type">Select Suite Style</label>
-                    <select id="room-type" name="room_type" onchange="updateGuestPriceDisplay()">
+                    <select id="room-type" name="room_type">
                         <option value="standard-double">Standard Double Room</option>
                         <option value="one-bedroom-suite">One Bedroom Suite</option>
                         <option value="two-bedroom-suite">Two Bedroom Suite</option>
@@ -369,12 +364,6 @@
                 </div>
 
                 <input type="hidden" name="booking_id" id="booking_id_input">
-                <input type="hidden" name="total_price" id="total_price_input">
-
-                <div class="live-price-calculator">
-                    <p>Current Room Category Daily Rate:</p>
-                    <div>AED <span id="guest-price-screen">...</span> / Night</div>
-                </div>
 
                 <div class="form-group">
                     <label for="message">Special Requests / Notes</label>
@@ -426,7 +415,6 @@
                     <p style="margin-top: 4px; color: #777;">Stay Horizon: <span id="dash-in-date">---</span> to <span id="dash-out-date">---</span></p>
                 </div>
                 <div class="history-actions">
-                    <div style="display:none;" id="dash-total-val">AED 152.94</div>
                 </div>
             </div>
         </div>
@@ -448,22 +436,19 @@
         </div>
     </div>
 
+    <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4.4.1/dist/email.min.js"></script>
     <script>
-        var FORMSPREE_API = "https://formspree.io/f/mwvjbqdj";
-        
-        var currentHotelRates = JSON.parse(localStorage.getItem('hotelRates')) || { 
-            "standard-double": 0, 
-            "one-bedroom-suite": 0, 
-            "two-bedroom-suite": 0 
-        };
+        // ===== EmailJS settings =====
+        var EMAILJS_PUBLIC_KEY  = "LKAbI5UfTqRXPBWnl";
+        var EMAILJS_SERVICE_ID  = "service_hayq11v";
+        var EMAILJS_TEMPLATE_ID = "template_60wvw9d";
+        emailjs.init({ publicKey: EMAILJS_PUBLIC_KEY });
         
         var generatedBookingID = "CP-2026-00124";
 
         document.addEventListener("DOMContentLoaded", function() {
             var video = document.getElementById("heroVideo");
             if(video) video.currentTime = 4;
-            
-            renderRatesToUI();
 
             document.getElementById("bookingForm").addEventListener("submit", function(e) {
                 e.preventDefault(); 
@@ -479,13 +464,6 @@
                 
                 var clientName = document.getElementById("name").value;
                 var selectedRoomText = document.getElementById("room-type").options[document.getElementById("room-type").selectedIndex].text;
-                
-                var currentGrandTotal = parseFloat(document.getElementById("guest-price-screen").innerText) || 152.94;
-                
-                var basePrice = currentGrandTotal / 1.15;
-                var taxPrice = currentGrandTotal - basePrice;
-
-                document.getElementById("total_price_input").value = currentGrandTotal;
 
                 document.getElementById("dash-user-name").innerText = clientName;
                 document.getElementById("dash-room-style").innerText = selectedRoomText;
@@ -493,31 +471,33 @@
                 document.getElementById("dash-ref-str").innerText = generatedRef;
                 document.getElementById("dash-in-date").innerText = document.getElementById("checkin").value;
                 document.getElementById("dash-out-date").innerText = document.getElementById("checkout").value;
-                document.getElementById("dash-total-val").innerText = "AED " + currentGrandTotal.toFixed(2);
 
-                var formData = new FormData(this);
+                var templateParams = {
+                    name: clientName,
+                    phone: document.getElementById("phone").value,
+                    checkin: document.getElementById("checkin").value,
+                    checkout: document.getElementById("checkout").value,
+                    room_type: selectedRoomText,
+                    booking_id: generatedBookingID,
+                    message: document.getElementById("message").value || "None"
+                };
 
-                fetch(FORMSPREE_API, {
-                    method: "POST",
-                    body: formData,
-                    headers: { 'Accept': 'application/json' }
-                })
+                emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, templateParams)
                 .then(function(response) {
                     submitBtn.innerText = "Submit Reservation Request";
                     submitBtn.disabled = false;
-                    if (response.ok) {
+                    if (response.status === 200) {
                         document.getElementById("bookingHistorySection").style.display = "block"; 
                         document.getElementById("successOverlay").style.display = "flex";
                         document.getElementById("bookingForm").reset();
-                        updateGuestPriceDisplay();
                     } else {
-                        alert("Submission failure. Please verify configuration parameters.");
+                        alert("Submission failed. Please try again or call us directly.");
                     }
                 })
                 .catch(function(error) {
                     submitBtn.innerText = "Submit Reservation Request";
                     submitBtn.disabled = false;
-                    alert("Network framework diagnostic pipeline failure.");
+                    console.error(error); alert("Could not send your request. Please check your connection or call us directly.");
                 });
             });
         });
@@ -529,23 +509,5 @@
 
         function closeSuccessModal() {
             document.getElementById("successOverlay").style.display = "none";
-        }
-
-        function renderRatesToUI() {
-            if(document.getElementById("card-rate-double")) {
-                document.getElementById("card-rate-double").innerText = currentHotelRates["standard-double"];
-                document.getElementById("card-rate-suite1").innerText = currentHotelRates["one-bedroom-suite"];
-                document.getElementById("card-rate-suite2").innerText = currentHotelRates["two-bedroom-suite"];
-                updateGuestPriceDisplay();
-            }
-        }
-
-        function updateGuestPriceDisplay() {
-            var roomSelect = document.getElementById("room-type");
-            var priceDisplay = document.getElementById("guest-price-screen");
-            if(roomSelect && priceDisplay) {
-                var selectedKey = roomSelect.value.toLowerCase();
-                priceDisplay.innerText = currentHotelRates[selectedKey] || "...";
-            }
         }
     </script></body></html>
